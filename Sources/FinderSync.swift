@@ -9,6 +9,7 @@ final class FinderSync: FIFinderSync {
     private var newFileDirectory: URL?
     private var terminalDirectory: URL?
     private var pasteDirectory: URL?
+    private lazy var brandIcon: NSImage = FinderSync.makeBrandIcon()
 
     override init() {
         super.init()
@@ -62,17 +63,28 @@ final class FinderSync: FIFinderSync {
     // MARK: - Menu construction (target left nil; Finder routes actions to the extension)
 
     private func addMenuItem(_ title: String, action: Selector, to menu: NSMenu) {
-        menu.addItem(NSMenuItem(title: title, action: action, keyEquivalent: ""))
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        item.image = brandIcon
+        menu.addItem(item)
     }
 
     private func addNewFileItems(to menu: NSMenu) {
         let parentItem = NSMenuItem(title: "新建文件", action: nil, keyEquivalent: "")
+        parentItem.image = brandIcon
         let submenu = NSMenu(title: "新建文件")
-        submenu.addItem(NSMenuItem(title: "文本文档 (.txt)", action: #selector(newTextFile), keyEquivalent: ""))
-        submenu.addItem(NSMenuItem(title: "Markdown 文档 (.md)", action: #selector(newMarkdownFile), keyEquivalent: ""))
-        submenu.addItem(NSMenuItem(title: "JSON 文件 (.json)", action: #selector(newJSONFile), keyEquivalent: ""))
+        for (title, action) in [
+            ("文本文档 (.txt)", #selector(newTextFile)),
+            ("Markdown 文档 (.md)", #selector(newMarkdownFile)),
+            ("JSON 文件 (.json)", #selector(newJSONFile))
+        ] {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.image = brandIcon
+            submenu.addItem(item)
+        }
         submenu.addItem(.separator())
-        submenu.addItem(NSMenuItem(title: "自定义文件名…", action: #selector(newCustomFile), keyEquivalent: ""))
+        let custom = NSMenuItem(title: "自定义文件名…", action: #selector(newCustomFile), keyEquivalent: "")
+        custom.image = brandIcon
+        submenu.addItem(custom)
         parentItem.submenu = submenu
         menu.addItem(parentItem)
     }
@@ -176,5 +188,48 @@ final class FinderSync: FIFinderSync {
         var isDir: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { return false }
         return isDir.boolValue
+    }
+
+    private static func makeBrandIcon() -> NSImage {
+        let points: CGFloat = 16
+        let pixels = 32
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixels,
+            pixelsHigh: pixels,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return NSImage(size: NSSize(width: points, height: points))
+        }
+        rep.size = NSSize(width: points, height: points)
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+
+        let side = CGFloat(pixels)
+        let rect = NSRect(x: 2, y: 2, width: side - 4, height: side - 4)
+        let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
+        NSColor(srgbRed: 0.13, green: 0.45, blue: 0.93, alpha: 1).setFill()
+        path.fill()
+
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 19, weight: .heavy),
+            .foregroundColor: NSColor.white
+        ]
+        let text = NSAttributedString(string: "F", attributes: attributes)
+        let textSize = text.size()
+        text.draw(at: NSPoint(x: (side - textSize.width) / 2, y: (side - textSize.height) / 2 - 1))
+
+        NSGraphicsContext.restoreGraphicsState()
+
+        let image = NSImage(size: NSSize(width: points, height: points))
+        image.addRepresentation(rep)
+        return image
     }
 }

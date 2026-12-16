@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var latestRelease: GitHubRelease?
     private var isCheckingUpdate = false
     private var updateTimer: Timer?
+    private var settingsWindowController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -56,7 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(update)
         updateItem = update
 
-        let settings = NSMenuItem(title: "访达扩展设置…", action: #selector(openExtensionSettings(_:)), keyEquivalent: "")
+        let settings = NSMenuItem(title: "设置…", action: #selector(openSettings(_:)), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
 
@@ -112,7 +113,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Self.runProcess("/usr/bin/pluginkit", ["-e", "use", "-i", extensionBundleID])
         }
 
-        if #available(macOS 13.0, *) {
+        let defaults = UserDefaults.standard
+        if defaults.object(forKey: "LoginItemConfigured") == nil {
+            defaults.set(true, forKey: "LoginItemConfigured")
             let service = SMAppService.mainApp
             switch service.status {
             case .notRegistered, .notFound:
@@ -421,10 +424,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: - Menu actions
 
-    @objc private func openExtensionSettings(_ sender: Any?) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.ExtensionsPreferences?extensionPoint=com.apple.FinderSync") {
-            NSWorkspace.shared.open(url)
+    @objc private func openSettings(_ sender: Any?) {
+        if settingsWindowController == nil {
+            settingsWindowController = SettingsWindowController()
         }
+        settingsWindowController?.show()
     }
 
     @objc private func openHomepage(_ sender: Any?) {
@@ -442,7 +446,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         系统设置 > 通用 > 登录项与扩展 > 访达扩展
         确认已启用 FinderPlus。
 
-        首次在桌面、文稿、下载或外置磁盘执行操作时，macOS 会弹出隐私授权，请点“允许”。可到 系统设置 > 隐私与安全性 > 完全磁盘访问权限 中添加 FinderPlus.app 避免重复询问。
+        首次在桌面、文稿、下载或外置磁盘执行操作时，macOS 会弹出隐私授权，请点“允许”。
+        为避免反复弹窗，请打开菜单栏“设置…”，按引导开启“完全磁盘访问权限”，然后重启 FinderPlus。
         """)
     }
 

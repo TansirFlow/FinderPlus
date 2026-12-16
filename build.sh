@@ -33,7 +33,7 @@ for arch in $ARCHS; do
     -o "$OUT/FinderPlusExt"
   xcrun swiftc -O -swift-version 5 -target "$TARGET" \
     -framework Cocoa \
-    "$ROOT/Sources/main.swift" "$ROOT/Sources/UpdateChecker.swift" \
+    "$ROOT/Sources/main.swift" "$ROOT/Sources/UpdateChecker.swift" "$ROOT/Sources/SettingsWindow.swift" \
     -o "$OUT/FinderPlus"
   EXT_BINS+=("$OUT/FinderPlusExt")
   HOST_BINS+=("$OUT/FinderPlus")
