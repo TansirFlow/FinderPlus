@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build universal app
+        env:
+          VERSION: "0.0.0-ci.${{ github.run_number }}"
+          BUILD_NUMBER: ${{ github.run_number }}
+          UPDATE_REPO: ${{ github.repository }}
+        run: ./build.sh
+
+      - name: Verify bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/FinderPlus.app
+          HOST_ARCHS="$(lipo -archs dist/FinderPlus.app/Contents/MacOS/FinderPlus)"
+          EXT_ARCHS="$(lipo -archs dist/FinderPlus.app/Contents/PlugIns/FinderPlusExt.appex/Contents/MacOS/FinderPlusExt)"
+          echo "host archs: $HOST_ARCHS"
+          echo "ext archs: $EXT_ARCHS"
+          echo "$HOST_ARCHS" | grep -q arm64
+          echo "$HOST_ARCHS" | grep -q x86_64
+          echo "$EXT_ARCHS" | grep -q arm64
+          echo "$EXT_ARCHS" | grep -q x86_64
+          test "$(/usr/libexec/PlistBuddy -c 'Print :FPUpdateRepository' dist/FinderPlus.app/Contents/Info.plist)" = "${GITHUB_REPOSITORY}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FinderPlus-ci-${{ github.run_number }}
+          path: |
+            dist/FinderPlus-*.zip
+            dist/FinderPlus-*.zip.sha256
