@@ -23,9 +23,14 @@ if [ -x "$LSREG" ]; then
   "$LSREG" -f "$APP" >/dev/null 2>&1 || true
 fi
 
-# 停止旧版本实例，确保随后启动的是新二进制
-as_user pkill -f "$APP/Contents/MacOS/FinderPlus"
-sleep 0.3
+# 停止旧版本实例，确保随后启动的是新二进制且不会出现双实例
+as_user pkill -x FinderPlus
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if ! pgrep -x FinderPlus >/dev/null 2>&1; then
+    break
+  fi
+  sleep 0.3
+done
 
 # 注册并启用访达扩展
 as_user pluginkit -r "$EXT"

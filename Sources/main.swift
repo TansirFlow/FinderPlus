@@ -1,8 +1,27 @@
 import Cocoa
+import Darwin
 import ServiceManagement
 
 private let cutPasteboardType = NSPasteboard.PasteboardType("com.tansor.finderplus.cut-files")
 private let extensionBundleID = "com.tansor.finderplus.ext"
+
+private var instanceLockHandle: FileHandle?
+
+private func acquireSingleInstanceLockOrExit() {
+    let lockPath = (NSTemporaryDirectory() as NSString).appendingPathComponent("com.tansor.finderplus.instance.lock")
+    let fm = FileManager.default
+    if !fm.fileExists(atPath: lockPath) {
+        fm.createFile(atPath: lockPath, contents: nil, attributes: [.posixPermissions: 0o600])
+    }
+    guard let handle = FileHandle(forUpdatingAtPath: lockPath) else { return }
+    if flock(handle.fileDescriptor, LOCK_EX | LOCK_NB) != 0 {
+        try? handle.close()
+        exit(0)
+    }
+    instanceLockHandle = handle
+    handle.truncateFile(atOffset: 0)
+    handle.write(Data("\(getpid())\n".utf8))
+}
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
@@ -544,6 +563,8 @@ private func runHeadlessUpdateCheck() -> Never {
 if CommandLine.arguments.contains("--check-update") {
     runHeadlessUpdateCheck()
 }
+
+acquireSingleInstanceLockOrExit()
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

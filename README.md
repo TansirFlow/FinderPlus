@@ -104,6 +104,7 @@ CI（`.github/workflows/ci.yml`）会在推送到 `main` 和 PR 时验证构建�
 
 - 右键菜单由沙盒化的 Finder Sync 扩展（`Sources/FinderSync.swift`）提供；扩展以 `NSExtensionMain` 为入口，不直接操作文件，而是通过 `finderplus://` URL scheme 唤起常驻的菜单栏 App（`Sources/main.swift`）执行操作。
 - 菜单栏 App 使用 `NSStatusItem` 提供顶部状态栏图标与下拉菜单；首次启动自动注册登录项（`SMAppService`），之后可在设置窗口中开关。
+- 宿主 App 启动时通过文件锁保证单实例，避免出现重复的菜单栏图标；pkg 安装脚本会等待旧进程退出后再启动新版本。
 - `Sources/SettingsWindow.swift` 提供设置窗口：通过尝试读取 TCC 数据库判断完全磁盘访问权限状态，并引导跳转到对应系统设置页面；同时管理开机自启与访达扩展设置入口。
 - 右键菜单项通过 `NSMenuItem.image` 使用与顶部菜单栏一致的 `folder.badge.plus` 模板图标，与系统原生菜单项区分。
 - 安装包由 `pkgbuild` + `productbuild` 生成；`packaging/scripts/postinstall` 负责注册/启用扩展并启动菜单栏 App。
