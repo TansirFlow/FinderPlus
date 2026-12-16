@@ -37,6 +37,10 @@ as_user pluginkit -r "$EXT"
 as_user pluginkit -a "$EXT"
 as_user pluginkit -e use -i com.tansor.finderplus.ext
 
+# 清理注册/启用过程中可能被 Finder 重复拉起的扩展实例，避免右键菜单出现重复项
+as_user pkill -x FinderPlusExt
+sleep 0.2
+
 # 为当前登录用户启动菜单栏 App
 if [ -n "$USER_UID" ]; then
   launchctl asuser "$USER_UID" sudo -u "$CONSOLE_USER" open -g "$APP" >/dev/null 2>&1 || true

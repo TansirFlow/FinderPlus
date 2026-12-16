@@ -3,7 +3,6 @@ import Darwin
 import ServiceManagement
 
 private let cutPasteboardType = NSPasteboard.PasteboardType("com.tansor.finderplus.cut-files")
-private let extensionBundleID = "com.tansor.finderplus.ext"
 
 private var instanceLockHandle: FileHandle?
 
@@ -37,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         setupStatusItem()
-        registerExtensionAndLaunchItem()
+        configureLoginItemIfNeeded()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.checkForUpdatesSilently()
         }
@@ -118,20 +117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: - Extension registration / login item
+    // MARK: - Login item
 
-    private func registerExtensionAndLaunchItem() {
-        DispatchQueue.global(qos: .utility).async {
-            let bundlePath = Bundle.main.bundleURL.path
-            let appexPath = Bundle.main.bundleURL
-                .appendingPathComponent("Contents/PlugIns/FinderPlusExt.appex").path
-            let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
-
-            Self.runProcess(lsregister, ["-f", bundlePath])
-            Self.runProcess("/usr/bin/pluginkit", ["-a", appexPath])
-            Self.runProcess("/usr/bin/pluginkit", ["-e", "use", "-i", extensionBundleID])
-        }
-
+    private func configureLoginItemIfNeeded() {
         let defaults = UserDefaults.standard
         if defaults.object(forKey: "LoginItemConfigured") == nil {
             defaults.set(true, forKey: "LoginItemConfigured")
@@ -143,16 +131,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 break
             }
         }
-    }
-
-    private static func runProcess(_ path: String, _ arguments: [String]) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try? process.run()
-        process.waitUntilExit()
     }
 
     // MARK: - URL dispatch
