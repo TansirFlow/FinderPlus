@@ -31,6 +31,7 @@ final class FinderSync: FIFinderSync {
             addNewFileItems(to: menu)
             addOpenTerminalItem(to: menu)
             addPasteItem(to: menu)
+            addGoToFolderItem(to: menu)
             menu.addItem(.separator())
             addCheckUpdateItem(to: menu)
 
@@ -105,6 +106,10 @@ final class FinderSync: FIFinderSync {
         addMenuItem("在终端中打开", action: #selector(openTerminalAction), to: menu)
     }
 
+    private func addGoToFolderItem(to menu: NSMenu) {
+        addMenuItem("前往文件夹…", action: #selector(goToFolderAction), to: menu)
+    }
+
     private func addCheckUpdateItem(to menu: NSMenu) {
         addMenuItem("检查更新…", action: #selector(checkUpdateAction), to: menu)
     }
@@ -160,6 +165,13 @@ final class FinderSync: FIFinderSync {
         send(action: "terminal", params: [("dir", dir.path)])
     }
 
+    @objc func goToFolderAction() {
+        let dir = newFileDirectory
+            ?? FIFinderSyncController.default().targetedURL()
+            ?? FileManager.default.homeDirectoryForCurrentUser
+        send(action: "gotofolder", params: [("dir", dir.path)])
+    }
+
     @objc func checkUpdateAction() {
         send(action: "checkupdate", params: [])
     }
@@ -191,45 +203,25 @@ final class FinderSync: FIFinderSync {
     }
 
     private static func makeBrandIcon() -> NSImage {
-        let points: CGFloat = 16
-        let pixels = 32
-        guard let rep = NSBitmapImageRep(
-            bitmapDataPlanes: nil,
-            pixelsWide: pixels,
-            pixelsHigh: pixels,
-            bitsPerSample: 8,
-            samplesPerPixel: 4,
-            hasAlpha: true,
-            isPlanar: false,
-            colorSpaceName: .deviceRGB,
-            bytesPerRow: 0,
-            bitsPerPixel: 0
-        ) else {
-            return NSImage(size: NSSize(width: points, height: points))
+        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
+            let box = rect.insetBy(dx: 1, dy: 1)
+            let path = NSBezierPath(roundedRect: box, xRadius: 3.5, yRadius: 3.5)
+            NSColor(srgbRed: 0.13, green: 0.45, blue: 0.93, alpha: 1).setFill()
+            path.fill()
+
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 10, weight: .heavy),
+                .foregroundColor: NSColor.white
+            ]
+            let text = NSAttributedString(string: "F", attributes: attributes)
+            let textSize = text.size()
+            text.draw(at: NSPoint(
+                x: rect.midX - textSize.width / 2,
+                y: rect.midY - textSize.height / 2
+            ))
+            return true
         }
-        rep.size = NSSize(width: points, height: points)
-
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-
-        let side = CGFloat(pixels)
-        let rect = NSRect(x: 2, y: 2, width: side - 4, height: side - 4)
-        let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
-        NSColor(srgbRed: 0.13, green: 0.45, blue: 0.93, alpha: 1).setFill()
-        path.fill()
-
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 19, weight: .heavy),
-            .foregroundColor: NSColor.white
-        ]
-        let text = NSAttributedString(string: "F", attributes: attributes)
-        let textSize = text.size()
-        text.draw(at: NSPoint(x: (side - textSize.width) / 2, y: (side - textSize.height) / 2 - 1))
-
-        NSGraphicsContext.restoreGraphicsState()
-
-        let image = NSImage(size: NSSize(width: points, height: points))
-        image.addRepresentation(rep)
+        image.isTemplate = false
         return image
     }
 }

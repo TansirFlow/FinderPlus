@@ -170,6 +170,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "terminal":
             guard let dir = single("dir") else { return }
             openTerminal(at: dir)
+        case "gotofolder":
+            let dir = single("dir") ?? FileManager.default.homeDirectoryForCurrentUser.path
+            showGoToFolder(prefill: dir)
         case "checkupdate":
             checkForUpdatesInteractive()
         default:
@@ -358,6 +361,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         } catch {
             showAlert("打开终端失败", error.localizedDescription)
+        }
+    }
+
+    // MARK: - Go to folder
+
+    private func showGoToFolder(prefill: String) {
+        let alert = NSAlert()
+        alert.messageText = "前往文件夹"
+        alert.informativeText = "输入文件夹路径（支持 ~ 开头，相当于访达快捷键 ⌘⇧G）："
+        alert.addButton(withTitle: "前往")
+        alert.addButton(withTitle: "取消")
+
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 380, height: 24))
+        field.stringValue = prefill
+        field.placeholderString = "/Users/…"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+
+        NSApp.activate(ignoringOtherApps: true)
+        field.selectText(nil)
+        let response = alert.runModal()
+        guard response == .alertFirstButtonReturn else { return }
+
+        var raw = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if raw.count >= 2 && raw.hasPrefix("\"") && raw.hasSuffix("\"") {
+            raw = String(raw.dropFirst().dropLast())
+        }
+        guard !raw.isEmpty else { return }
+
+        let expanded = (raw as NSString).expandingTildeInPath
+        let url = URL(fileURLWithPath: expanded).standardizedFileURL
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) {
+            if isDir.boolValue {
+                NSWorkspace.shared.open(url)
+            } else {
+                NSWorkspace.shared.activateFileViewerSelecting([url])
+            }
+        } else {
+            showAlert("路径不存在", "找不到：\(url.path)")
         }
     }
 
