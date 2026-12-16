@@ -4,7 +4,7 @@
 [![Release](https://github.com/TansirFlow/FinderPlus/actions/workflows/release.yml/badge.svg)](https://github.com/TansirFlow/FinderPlus/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-给 macOS 访达（Finder）右键菜单补上 Windows 风格的常用功能。
+给 macOS 访达（Finder）右键菜单补上 Windows 风格的常用功能，并以常驻菜单栏 App + `.pkg` 安装包的形式提供。
 
 ## 功能
 
@@ -22,28 +22,44 @@
 - 在终端中打开：选中单个文件夹时进入该文件夹，否则进入父目录
 - 新建文件 / 粘贴文件：选中单个文件夹时作用于该文件夹
 
+顶部**菜单栏图标**（FinderPlus）：
+
+- 显示当前版本号
+- 检查更新…（自动检查每 24 小时一次；发现新版本时菜单项变为“发现新版本 vX…”）
+- 访达扩展设置…（跳转到系统设置中的访达扩展页）
+- 使用说明…
+- GitHub 仓库
+- 退出 FinderPlus
+
 ## 安装
 
-1. 到 [Releases](../../releases/latest) 下载 `FinderPlus-<版本>.zip`（同时提供 `.sha256` 校验文件）。
-2. 解压后把 `FinderPlus.app` 拖到 `/Applications`（或任意固定目录）。
-3. 去掉下载隔离标记（应用为 ad-hoc 签名，未做 Apple 公证）：
+1. 到 [Releases](../../releases/latest) 下载 `FinderPlus-<版本>.pkg`（同时提供 `.pkg.sha256`）。
+2. 双击 `.pkg` 按安装器提示安装。安装脚本会自动：
+   - 把 `FinderPlus.app` 安装到 `/Applications`
+   - 注册并启用访达扩展
+   - 为当前登录用户启动菜单栏 App
+3. 应用使用 ad-hoc 签名，未做 Apple 公证。如果首次打开被 Gatekeeper 拦截，可先移除安装包的隔离标记再安装：
+
+   ```bash
+   xattr -dr com.apple.quarantine ~/Downloads/FinderPlus-*.pkg
+   ```
+
+   或在 Finder 中右键安装包 → 打开。安装后的 App 若被拦截，也可执行：
 
    ```bash
    xattr -dr com.apple.quarantine /Applications/FinderPlus.app
-   open /Applications/FinderPlus.app
    ```
 
-   也可以右键 `FinderPlus.app` → 打开，在弹窗中确认打开。
-4. 如果右键菜单没有出现新项目：到 **系统设置 > 通用 > 登录项与扩展 > 访达扩展**，确认已开启 FinderPlus，必要时重启访达。
+4. 如果访达右键菜单没有出现新项目：到 **系统设置 > 通用 > 登录项与扩展 > 访达扩展** 确认 FinderPlus 已开启；仍不生效时重新登录或重启电脑。
 5. 首次在桌面、文稿、下载或外置磁盘上执行新建/剪切/粘贴时，macOS 会弹出隐私授权，请点“允许”。不想被反复询问可到 **系统设置 > 隐私与安全性 > 完全磁盘访问权限** 中添加 `FinderPlus.app`。
 
 > 支持 macOS 13 及以上，通用二进制（Apple Silicon + Intel）。
 
 ## 检查更新
 
-- 双击打开 `FinderPlus.app` 时，会自动请求 GitHub API `repos/TansirFlow/FinderPlus/releases/latest` 检查新版本；有新版本会显示版本说明与“前往下载”按钮。
-- 访达空白处右键 → **检查更新…** 可随时手动检查。
-- 版本号由构建时注入（`CFBundleShortVersionString`），比较方式为 `major.minor.patch` 数字比较；发现新版打开对应 Release 页面。
+- 菜单栏图标 → **检查更新…**：手动向 GitHub API `repos/TansirFlow/FinderPlus/releases/latest` 查询，发现新版本会显示版本说明与“前往下载”按钮。
+- 菜单栏 App 启动后及每 24 小时自动检查一次，有新版本时把菜单项更新为“发现新版本 vX…”；不弹窗打扰。
+- 版本号由构建时注入（`CFBundleShortVersionString`），按 `major.minor.patch` 数字比较。
 - 命令行检查（用于调试）：
 
   ```bash
@@ -54,32 +70,33 @@
 
 ## 从源码构建
 
-需要 macOS 13+ 和 Xcode Command Line Tools（`swiftc`、`codesign`、`lipo`、`ditto`、`PlistBuddy`）。
+需要 macOS 13+ 和 Xcode Command Line Tools（`swiftc`、`codesign`、`lipo`、`pkgbuild`、`productbuild`、`ditto`、`PlistBuddy`）。
 
 ```bash
-VERSION=1.0.0 BUILD_NUMBER=1 UPDATE_REPO=TansirFlow/FinderPlus ./build.sh
+VERSION=1.0.1 BUILD_NUMBER=2 UPDATE_REPO=TansirFlow/FinderPlus ./build.sh
 ```
 
-产物在 `dist/`：`FinderPlus.app`、`FinderPlus-<VERSION>.zip` 及 `.sha256`。
-环境变量 `ARCHS` 默认 `arm64 x86_64`，`PACKAGE=0` 可跳过 zip 打包，`UPDATE_REPO` 用于覆盖更新检测指向的仓库（默认 `TansirFlow/FinderPlus`）。
+产物在 `dist/`：`FinderPlus.app`、`FinderPlus-<VERSION>.pkg` 及 `.pkg.sha256`。
+环境变量 `ARCHS` 默认 `arm64 x86_64`，`PACKAGE=0` 可跳过 pkg 打包，`UPDATE_REPO` 用于覆盖更新检测指向的仓库（默认 `TansirFlow/FinderPlus`）。
 
 ### 发布新版本
 
-推送 `v*` 标签即可触发 `.github/workflows/release.yml`，在 GitHub Actions 的 macOS runner 上构建通用二进制并自动创建 GitHub Release：
+推送 `v*` 标签即可触发 `.github/workflows/release.yml`，在 GitHub Actions 的 macOS runner 上构建通用二进制、打 `.pkg` 并自动创建 GitHub Release：
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
-CI（`.github/workflows/ci.yml`）会在推送到 `main` 和 PR 时验证构建与签名。
+CI（`.github/workflows/ci.yml`）会在推送到 `main` 和 PR 时验证构建、签名与 pkg 产物。
 
 ## 实现说明
 
-- 右键菜单由沙盒化的 Finder Sync 扩展（`Sources/FinderSync.swift`）提供；扩展不直接操作文件，而是通过 `finderplus://` URL scheme 唤起宿主 App（`Sources/main.swift`）执行操作。
-- 宿主 App 每次执行完动作即退出，不留常驻进程。
+- 右键菜单由沙盒化的 Finder Sync 扩展（`Sources/FinderSync.swift`）提供；扩展以 `NSExtensionMain` 为入口，不直接操作文件，而是通过 `finderplus://` URL scheme 唤起常驻的菜单栏 App（`Sources/main.swift`）执行操作。
+- 菜单栏 App 使用 `NSStatusItem` 提供顶部状态栏图标与下拉菜单，启动时自动注册登录项（`SMAppService`）。
+- 安装包由 `pkgbuild` + `productbuild` 生成；`packaging/scripts/postinstall` 负责注册/启用扩展并启动菜单栏 App。
 - “剪切文件”使用 FinderPlus 自己的剪贴板格式（`com.tansor.finderplus.cut-files`），不会干扰系统的 ⌘C/⌘V；粘贴成功后待移动列表清空。
-- 更新检查逻辑在 `Sources/UpdateChecker.swift`，仅使用系统 `URLSession`，无第三方依赖。
+- 更新检查逻辑在 `Sources/UpdateChecker.swift`，仅使用系统 `URLSession` 与 `ServiceManagement`，无第三方依赖。
 - 应用使用 ad-hoc 签名，未做 Apple 公证；重新编译后系统可能要求重新授予权限。
 - 如果把自己的 fork 用来发布，把 `UPDATE_REPO` 设为你的 `owner/repo` 即可（CI/Release 已自动使用 `${{ github.repository }}`）。
 
@@ -87,11 +104,12 @@ CI（`.github/workflows/ci.yml`）会在推送到 `main` 和 PR 时验证构建�
 
 ```
 Sources/FinderSync.swift     Finder Sync 扩展：右键菜单项
-Sources/main.swift           宿主 App：URL 分发、文件操作、界面提示
+Sources/main.swift           菜单栏宿主 App：状态栏菜单、URL 分发、文件操作、界面提示
 Sources/UpdateChecker.swift  GitHub Releases 更新检测
 Resources/*-Info.plist       宿主 App 与扩展的 Info.plist 模板
 Ext.entitlements             扩展沙盒 entitlements
-build.sh                     通用二进制构建、版本注入、签名、打包
+packaging/scripts/           pkg 安装后脚本（注册扩展并启动 App）
+build.sh                     通用二进制构建、版本注入、签名、pkg 打包
 .github/workflows/           CI 与 Release 工作流
 ```
 

@@ -1,36 +1,148 @@
 import Cocoa
+import ServiceManagement
 
 private let cutPasteboardType = NSPasteboard.PasteboardType("com.tansor.finderplus.cut-files")
+private let extensionBundleID = "com.tansor.finderplus.ext"
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
-    private var handledURL = false
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
+    private var versionItem: NSMenuItem?
+    private var updateItem: NSMenuItem?
+
+    private var latestRelease: GitHubRelease?
+    private var isCheckingUpdate = false
+    private var updateTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if !self.handledURL {
-                self.runManualLaunch()
+        NSApp.setActivationPolicy(.accessory)
+        setupStatusItem()
+        registerExtensionAndLaunchItem()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.checkForUpdatesSilently()
+        }
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 60 * 60, repeats: true) { [weak self] _ in
+            self?.checkForUpdatesSilently()
+        }
+    }
+
+    // MARK: - Status item
+
+    private func setupStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            if let symbol = NSImage(systemSymbolName: "folder.badge.plus", accessibilityDescription: "FinderPlus") {
+                symbol.isTemplate = true
+                button.image = symbol
+            } else {
+                button.title = "FP"
+            }
+            button.toolTip = "FinderPlus"
+        }
+
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+
+        let version = NSMenuItem(title: "FinderPlus", action: nil, keyEquivalent: "")
+        version.isEnabled = false
+        menu.addItem(version)
+        versionItem = version
+
+        menu.addItem(.separator())
+
+        let update = NSMenuItem(title: "检查更新…", action: #selector(updateAction(_:)), keyEquivalent: "")
+        update.target = self
+        menu.addItem(update)
+        updateItem = update
+
+        let settings = NSMenuItem(title: "访达扩展设置…", action: #selector(openExtensionSettings(_:)), keyEquivalent: "")
+        settings.target = self
+        menu.addItem(settings)
+
+        let help = NSMenuItem(title: "使用说明…", action: #selector(showHelp(_:)), keyEquivalent: "")
+        help.target = self
+        menu.addItem(help)
+
+        let github = NSMenuItem(title: "GitHub 仓库", action: #selector(openHomepage(_:)), keyEquivalent: "")
+        github.target = self
+        menu.addItem(github)
+
+        menu.addItem(.separator())
+
+        let quit = NSMenuItem(title: "退出 FinderPlus", action: #selector(quitApp(_:)), keyEquivalent: "q")
+        quit.target = self
+        menu.addItem(quit)
+
+        item.menu = menu
+        statusItem = item
+        statusMenu = menu
+        refreshMenuItems()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        refreshMenuItems()
+    }
+
+    private func refreshMenuItems() {
+        versionItem?.title = "FinderPlus v\(UpdateChecker.currentVersion())"
+        if isCheckingUpdate {
+            updateItem?.title = "正在检查更新…"
+            updateItem?.isEnabled = false
+        } else if let release = latestRelease {
+            updateItem?.title = "发现新版本 v\(release.version)…"
+            updateItem?.isEnabled = true
+        } else {
+            updateItem?.title = "检查更新…"
+            updateItem?.isEnabled = true
+        }
+    }
+
+    // MARK: - Extension registration / login item
+
+    private func registerExtensionAndLaunchItem() {
+        DispatchQueue.global(qos: .utility).async {
+            let bundlePath = Bundle.main.bundleURL.path
+            let appexPath = Bundle.main.bundleURL
+                .appendingPathComponent("Contents/PlugIns/FinderPlusExt.appex").path
+            let lsregister = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+            Self.runProcess(lsregister, ["-f", bundlePath])
+            Self.runProcess("/usr/bin/pluginkit", ["-a", appexPath])
+            Self.runProcess("/usr/bin/pluginkit", ["-e", "use", "-i", extensionBundleID])
+        }
+
+        if #available(macOS 13.0, *) {
+            let service = SMAppService.mainApp
+            switch service.status {
+            case .notRegistered, .notFound:
+                try? service.register()
+            default:
+                break
             }
         }
     }
 
-    func application(_ application: NSApplication, open urls: [URL]) {
-        handledURL = true
-        NSApp.activate(ignoringOtherApps: true)
-        var hasAsyncWork = false
-        for url in urls {
-            if handle(url) {
-                hasAsyncWork = true
-            }
-        }
-        if !hasAsyncWork {
-            NSApp.terminate(nil)
-        }
+    private static func runProcess(_ path: String, _ arguments: [String]) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        try? process.run()
+        process.waitUntilExit()
     }
 
     // MARK: - URL dispatch
 
-    private func handle(_ url: URL) -> Bool {
-        guard url.scheme == "finderplus" else { return false }
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls {
+            handle(url)
+        }
+    }
+
+    private func handle(_ url: URL) {
+        guard url.scheme == "finderplus" else { return }
         let action = url.host ?? ""
         let queryItems = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
 
@@ -43,25 +155,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch action {
         case "newfile":
-            guard let dir = single("dir"), let type = single("type") else { return false }
+            guard let dir = single("dir"), let type = single("type") else { return }
             createNewFile(in: dir, type: type)
         case "copypath":
             copyPaths(all("path"))
         case "cut":
             cutFiles(all("path"))
         case "paste":
-            guard let dir = single("dir") else { return false }
+            guard let dir = single("dir") else { return }
             pasteFiles(into: dir)
         case "terminal":
-            guard let dir = single("dir") else { return false }
+            guard let dir = single("dir") else { return }
             openTerminal(at: dir)
         case "checkupdate":
             checkForUpdatesInteractive()
-            return true
         default:
             break
         }
-        return false
     }
 
     // MARK: - New file
@@ -250,31 +360,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - Updates
 
-    private func runManualLaunch() {
-        UpdateChecker.check { result in
-            switch result {
-            case .success(.updateAvailable(let current, let release)):
-                self.showUpdateAvailable(current: current, release: release)
-            case .success(.upToDate(let current, _)):
-                self.showWelcome(updateNote: "当前版本 v\(current) 已是最新版本。")
-            case .failure(let error):
-                self.showWelcome(updateNote: "检查更新失败：\(error.localizedDescription)")
+    private func checkForUpdatesSilently() {
+        UpdateChecker.check { [weak self] result in
+            if case .success(.updateAvailable(_, let release)) = result {
+                self?.latestRelease = release
+                self?.refreshMenuItems()
             }
-            NSApp.terminate(nil)
         }
     }
 
+    @objc private func updateAction(_ sender: Any?) {
+        if let release = latestRelease {
+            showUpdateAvailable(current: UpdateChecker.currentVersion(), release: release)
+            return
+        }
+        checkForUpdatesInteractive()
+    }
+
     private func checkForUpdatesInteractive() {
-        UpdateChecker.check { result in
+        guard !isCheckingUpdate else { return }
+        isCheckingUpdate = true
+        refreshMenuItems()
+
+        UpdateChecker.check { [weak self] result in
+            guard let self = self else { return }
+            self.isCheckingUpdate = false
             switch result {
             case .success(.upToDate(let current, _)):
+                self.refreshMenuItems()
                 self.showAlert("检查更新", "当前版本 v\(current) 已是最新版本。")
             case .success(.updateAvailable(let current, let release)):
+                self.latestRelease = release
+                self.refreshMenuItems()
                 self.showUpdateAvailable(current: current, release: release)
             case .failure(let error):
+                self.refreshMenuItems()
                 self.showAlert("检查更新失败", error.localizedDescription)
             }
-            NSApp.terminate(nil)
         }
     }
 
@@ -297,32 +419,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // MARK: - Menu actions
+
+    @objc private func openExtensionSettings(_ sender: Any?) {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.ExtensionsPreferences?extensionPoint=com.apple.FinderSync") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func openHomepage(_ sender: Any?) {
+        if let url = URL(string: "https://github.com/TansirFlow/FinderPlus") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    @objc private func showHelp(_ sender: Any?) {
+        showAlert("FinderPlus 使用说明", """
+        访达空白处右键：新建文件 / 在终端中打开 / 粘贴文件（移动到此）
+        文件或文件夹上右键：拷贝路径 / 剪切文件 / 在终端中打开
+
+        如果右键菜单没有出现，请到：
+        系统设置 > 通用 > 登录项与扩展 > 访达扩展
+        确认已启用 FinderPlus。
+
+        首次在桌面、文稿、下载或外置磁盘执行操作时，macOS 会弹出隐私授权，请点“允许”。可到 系统设置 > 隐私与安全性 > 完全磁盘访问权限 中添加 FinderPlus.app 避免重复询问。
+        """)
+    }
+
+    @objc private func quitApp(_ sender: Any?) {
+        NSApp.terminate(nil)
+    }
+
     // MARK: - UI
 
     private func showAlert(_ title: String, _ message: String) {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
         alert.addButton(withTitle: "好")
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
-    }
-
-    private func showWelcome(updateNote: String) {
-        let alert = NSAlert()
-        alert.messageText = "FinderPlus \(UpdateChecker.currentVersion())"
-        alert.informativeText = """
-        \(updateNote)
-
-        如果右键菜单还没有出现，请到：
-        系统设置 > 通用 > 登录项与扩展 > 访达扩展
-        确认已启用 FinderPlus。
-
-        访达空白处右键：新建文件 / 在终端中打开 / 粘贴文件 / 检查更新…
-        文件或文件夹上右键：拷贝路径 / 剪切文件 / 在终端中打开
-        """
-        alert.addButton(withTitle: "好")
-        NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
     }
 }

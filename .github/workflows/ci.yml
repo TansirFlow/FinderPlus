@@ -33,10 +33,11 @@ jobs:
           echo "$EXT_ARCHS" | grep -q arm64
           echo "$EXT_ARCHS" | grep -q x86_64
           test "$(/usr/libexec/PlistBuddy -c 'Print :FPUpdateRepository' dist/FinderPlus.app/Contents/Info.plist)" = "${GITHUB_REPOSITORY}"
+          ls -la dist
 
       - uses: actions/upload-artifact@v4
         with:
           name: FinderPlus-ci-${{ github.run_number }}
           path: |
-            dist/FinderPlus-*.zip
-            dist/FinderPlus-*.zip.sha256
+            dist/FinderPlus-*.pkg
+            dist/FinderPlus-*.pkg.sha256

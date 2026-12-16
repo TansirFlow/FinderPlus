@@ -26,8 +26,9 @@ for arch in $ARCHS; do
   mkdir -p "$OUT"
   TARGET="$arch-apple-macos$MIN_MACOS"
   echo "==> Building $arch"
-  xcrun swiftc -O -swift-version 5 -target "$TARGET" \
+  xcrun swiftc -O -swift-version 5 -parse-as-library -target "$TARGET" \
     -framework Cocoa -framework FinderSync \
+    -Xlinker -e -Xlinker _NSExtensionMain \
     "$ROOT/Sources/FinderSync.swift" \
     -o "$OUT/FinderPlusExt"
   xcrun swiftc -O -swift-version 5 -target "$TARGET" \
@@ -55,13 +56,26 @@ codesign --force --sign - --entitlements "$ROOT/Ext.entitlements" "$EXT"
 codesign --force --sign - "$APP"
 
 if [ "$PACKAGE" = "1" ]; then
-  ZIP_NAME="$APP_NAME-$VERSION.zip"
+  PKG_NAME="$APP_NAME-$VERSION.pkg"
+  PKG_ROOT="$BUILD/pkgroot"
+  COMPONENT_PKG="$BUILD/$APP_NAME-component.pkg"
+
+  rm -rf "$PKG_ROOT"
+  mkdir -p "$PKG_ROOT/Applications"
+  ditto "$APP" "$PKG_ROOT/Applications/$APP_NAME.app"
+
+  pkgbuild --root "$PKG_ROOT" \
+    --identifier "com.tansor.finderplus.pkg" \
+    --version "$VERSION" \
+    --install-location / \
+    --scripts "$ROOT/packaging/scripts" \
+    "$COMPONENT_PKG"
+  productbuild --package "$COMPONENT_PKG" "$DIST/$PKG_NAME"
   (
     cd "$DIST"
-    ditto -c -k --keepParent --sequesterRsrc "$APP_NAME.app" "$ZIP_NAME"
-    shasum -a 256 "$ZIP_NAME" > "$ZIP_NAME.sha256"
+    shasum -a 256 "$PKG_NAME" > "$PKG_NAME.sha256"
   )
-  echo "PACKAGE_OK $DIST/$ZIP_NAME"
+  echo "PACKAGE_OK $DIST/$PKG_NAME"
 fi
 
 echo "BUILD_OK $APP"

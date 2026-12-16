@@ -1,0 +1,40 @@
+#!/bin/bash
+set -u
+
+APP="/Applications/FinderPlus.app"
+EXT="$APP/Contents/PlugIns/FinderPlusExt.appex"
+LSREG="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+CONSOLE_USER="$(stat -f '%Su' /dev/console 2>/dev/null || true)"
+USER_UID=""
+if [ -n "$CONSOLE_USER" ] && [ "$CONSOLE_USER" != "root" ] && [ "$CONSOLE_USER" != "loginwindow" ]; then
+  USER_UID="$(id -u "$CONSOLE_USER" 2>/dev/null || true)"
+fi
+
+as_user() {
+  if [ -n "$USER_UID" ]; then
+    launchctl asuser "$USER_UID" sudo -u "$CONSOLE_USER" "$@" >/dev/null 2>&1 || true
+  else
+    "$@" >/dev/null 2>&1 || true
+  fi
+}
+
+if [ -x "$LSREG" ]; then
+  "$LSREG" -f "$APP" >/dev/null 2>&1 || true
+fi
+
+# 停止旧版本实例，确保随后启动的是新二进制
+as_user pkill -f "$APP/Contents/MacOS/FinderPlus"
+sleep 0.3
+
+# 注册并启用访达扩展
+as_user pluginkit -r "$EXT"
+as_user pluginkit -a "$EXT"
+as_user pluginkit -e use -i com.tansor.finderplus.ext
+
+# 为当前登录用户启动菜单栏 App
+if [ -n "$USER_UID" ]; then
+  launchctl asuser "$USER_UID" sudo -u "$CONSOLE_USER" open -g "$APP" >/dev/null 2>&1 || true
+fi
+
+exit 0
