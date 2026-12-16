@@ -203,25 +203,9 @@ final class FinderSync: FIFinderSync {
     }
 
     private static func makeBrandIcon() -> NSImage {
-        let image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { rect in
-            let box = rect.insetBy(dx: 1, dy: 1)
-            let path = NSBezierPath(roundedRect: box, xRadius: 3.5, yRadius: 3.5)
-            NSColor(srgbRed: 0.13, green: 0.45, blue: 0.93, alpha: 1).setFill()
-            path.fill()
-
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 10, weight: .heavy),
-                .foregroundColor: NSColor.white
-            ]
-            let text = NSAttributedString(string: "F", attributes: attributes)
-            let textSize = text.size()
-            text.draw(at: NSPoint(
-                x: rect.midX - textSize.width / 2,
-                y: rect.midY - textSize.height / 2
-            ))
-            return true
-        }
-        image.isTemplate = false
+        let image = NSImage(systemSymbolName: "folder.badge.plus", accessibilityDescription: "FinderPlus")
+            ?? NSImage(size: NSSize(width: 16, height: 16))
+        image.isTemplate = true
         return image
     }
 }
