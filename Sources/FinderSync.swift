@@ -51,6 +51,7 @@ final class FinderSync: FIFinderSync {
             addCutItem(to: menu)
             addOpenTerminalItem(to: menu)
             addOpenInNewWindowItem(to: menu)
+            addGoToFolderItem(to: menu)
             addNewFileItems(to: menu)
             if singleFolder != nil {
                 addPasteItem(to: menu)
