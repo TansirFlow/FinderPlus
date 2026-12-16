@@ -30,6 +30,7 @@ final class FinderSync: FIFinderSync {
 
             addNewFileItems(to: menu)
             addOpenTerminalItem(to: menu)
+            addOpenInNewWindowItem(to: menu)
             addPasteItem(to: menu)
             addGoToFolderItem(to: menu)
             menu.addItem(.separator())
@@ -49,6 +50,7 @@ final class FinderSync: FIFinderSync {
             addCopyPathItem(to: menu)
             addCutItem(to: menu)
             addOpenTerminalItem(to: menu)
+            addOpenInNewWindowItem(to: menu)
             addNewFileItems(to: menu)
             if singleFolder != nil {
                 addPasteItem(to: menu)
@@ -108,6 +110,10 @@ final class FinderSync: FIFinderSync {
 
     private func addGoToFolderItem(to menu: NSMenu) {
         addMenuItem("前往文件夹…", action: #selector(goToFolderAction), to: menu)
+    }
+
+    private func addOpenInNewWindowItem(to menu: NSMenu) {
+        addMenuItem("在新窗口中打开", action: #selector(openInNewWindowAction), to: menu)
     }
 
     private func addCheckUpdateItem(to menu: NSMenu) {
@@ -170,6 +176,13 @@ final class FinderSync: FIFinderSync {
             ?? FIFinderSyncController.default().targetedURL()
             ?? FileManager.default.homeDirectoryForCurrentUser
         send(action: "gotofolder", params: [("dir", dir.path)])
+    }
+
+    @objc func openInNewWindowAction() {
+        let dir = terminalDirectory
+            ?? FIFinderSyncController.default().targetedURL()
+            ?? FileManager.default.homeDirectoryForCurrentUser
+        send(action: "opennewwindow", params: [("dir", dir.path)])
     }
 
     @objc func checkUpdateAction() {

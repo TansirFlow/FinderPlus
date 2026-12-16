@@ -173,6 +173,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "gotofolder":
             let dir = single("dir") ?? FileManager.default.homeDirectoryForCurrentUser.path
             showGoToFolder(prefill: dir)
+        case "opennewwindow":
+            guard let dir = single("dir") else { return }
+            openInNewWindow(at: dir)
         case "checkupdate":
             checkForUpdatesInteractive()
         default:
@@ -402,6 +405,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             showAlert("路径不存在", "找不到：\(url.path)")
         }
+    }
+
+    // MARK: - Open in new window
+
+    private func openInNewWindow(at dirPath: String) {
+        guard FileManager.default.fileExists(atPath: dirPath) else {
+            showAlert("打开失败", "文件夹不存在：\(dirPath)")
+            return
+        }
+        let url = URL(fileURLWithPath: dirPath, isDirectory: true)
+        NSWorkspace.shared.open(url)
     }
 
     // MARK: - Updates
